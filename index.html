@@ -88,7 +88,7 @@
       cursor: pointer;
     }
 
-    /* Etiqueta inferior izquierda igual al vídeo */
+    /* Etiqueta inferior izquierda */
     #brandHud {
       position: absolute;
       left: 16px;
@@ -102,20 +102,12 @@
       pointer-events: none;
     }
 
-    /* Controles discretos en la esquina superior derecha */
+    /* Único botón en la esquina superior derecha */
     #controls {
       position: absolute;
       top: calc(12px + env(safe-area-inset-top));
       right: 12px;
       z-index: 20;
-      display: flex;
-      gap: 8px;
-      transition: opacity 0.25s ease;
-    }
-
-    #controls.hidden-ui {
-      opacity: 0;
-      pointer-events: none;
     }
 
     .ctrl-btn {
@@ -129,22 +121,6 @@
       -webkit-backdrop-filter: blur(6px);
       cursor: pointer;
     }
-
-    .ctrl-btn.active {
-      background: rgba(235, 77, 61, 0.35);
-      border-color: rgba(255, 118, 99, 0.75);
-      color: #ffd5ce;
-    }
-
-    /* Zona táctil invisible en esquina inferior derecha para ocultar/mostrar UI */
-    #uiToggleZone {
-      position: absolute;
-      right: 0;
-      bottom: 0;
-      width: 90px;
-      height: 90px;
-      z-index: 25;
-    }
   </style>
 </head>
 <body>
@@ -155,13 +131,8 @@
     <div id="brandHud">ESPECTRO / SPIRIT</div>
 
     <div id="controls">
-      <button id="btnAuto" class="ctrl-btn active">AUTO: ON</button>
-      <button id="btnTrigger" class="ctrl-btn">PRESENCIA</button>
       <button id="btnDensity" class="ctrl-btn">MALLA: MEDIA</button>
-      <button id="btnHide" class="ctrl-btn">OCULTAR UI</button>
     </div>
-
-    <div id="uiToggleZone" title="Toca aquí para mostrar/ocultar controles"></div>
 
     <div id="startScreen">
       <h1>ESPECTRO / SPIRIT</h1>
@@ -178,14 +149,8 @@
 
       const startScreen = document.getElementById('startScreen');
       const btnStart = document.getElementById('btnStart');
-      const controls = document.getElementById('controls');
-      const btnAuto = document.getElementById('btnAuto');
-      const btnTrigger = document.getElementById('btnTrigger');
       const btnDensity = document.getElementById('btnDensity');
-      const btnHide = document.getElementById('btnHide');
-      const uiToggleZone = document.getElementById('uiToggleZone');
 
-      // Canvas oculto para analizar la geometría (luminancia + gradientes)
       const procCanvas = document.createElement('canvas');
       const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
 
@@ -195,21 +160,18 @@
         { label: 'ALTA', cols: 28, rows: 20 }
       ];
       let densityIdx = 1;
-      let autoMode = true;
+      const autoMode = true;
       let running = false;
 
-      // Suavizado temporal de la malla para evitar parpadeos
       let smoothedHeights = [];
       let smoothedEdges = [];
 
-      // Estado de la "Presencia inexplicable"
       const presence = {
         active: false,
         x: 0.5,
         y: 0.62,
         scale: 1.0,
         alpha: 0,
-        phase: 'idle', // 'in', 'hold', 'out', 'idle'
         timer: 0,
         duration: 4800,
         cooldown: 0
@@ -248,39 +210,11 @@
 
       btnStart.addEventListener('click', startCamera);
 
-      btnAuto.addEventListener('click', () => {
-        autoMode = !autoMode;
-        btnAuto.textContent = autoMode ? 'AUTO: ON' : 'AUTO: OFF';
-        btnAuto.classList.toggle('active', autoMode);
-      });
-
-      btnTrigger.addEventListener('click', () => {
-        spawnPresence(0.45 + (Math.random() - 0.5) * 0.2, 0.58 + (Math.random() - 0.5) * 0.14);
-      });
-
       btnDensity.addEventListener('click', () => {
         densityIdx = (densityIdx + 1) % GRID_PRESETS.length;
         btnDensity.textContent = `MALLA: ${GRID_PRESETS[densityIdx].label}`;
         smoothedHeights = [];
         smoothedEdges = [];
-      });
-
-      btnHide.addEventListener('click', () => {
-        controls.classList.add('hidden-ui');
-      });
-
-      uiToggleZone.addEventListener('click', () => {
-        controls.classList.toggle('hidden-ui');
-      });
-
-      // También permite disparar una presencia tocando en la pantalla (cuando la UI está oculta)
-      canvas.style.pointerEvents = 'auto';
-      canvas.addEventListener('click', (e) => {
-        if (controls.classList.contains('hidden-ui')) {
-          const nx = Math.max(0.2, Math.min(0.8, e.clientX / window.innerWidth));
-          const ny = Math.max(0.3, Math.min(0.75, e.clientY / window.innerHeight));
-          spawnPresence(nx, ny);
-        }
       });
 
       function spawnPresence(nx, ny) {
@@ -289,7 +223,6 @@
         presence.y = ny;
         presence.scale = 0.85 + Math.random() * 0.35;
         presence.alpha = 0;
-        presence.phase = 'in';
         presence.timer = 0;
         presence.duration = 4200 + Math.random() * 2000;
       }
@@ -310,7 +243,6 @@
           procCanvas.width = cols + 1;
           procCanvas.height = rows + 1;
 
-          // Dibujar frame actual reducido para analizar geometría
           procCtx.drawImage(video, 0, 0, cols + 1, rows + 1);
           const img = procCtx.getImageData(0, 0, cols + 1, rows + 1).data;
 
@@ -326,7 +258,6 @@
             luma[i] = (0.299 * img[p] + 0.587 * img[p + 1] + 0.114 * img[p + 2]) / 255;
           }
 
-          // Calcular gradiente (bordes de paredes/puertas) y suavizar
           let darkestVal = 1;
           let darkestX = 0.5;
           let darkestY = 0.6;
@@ -349,11 +280,9 @@
               const gy = down - up;
               const edge = Math.min(1, Math.hypot(gx, gy) * 2.4);
 
-              // Suavizado exponencial
               smoothedHeights[idx] += (val - smoothedHeights[idx]) * 0.22;
               smoothedEdges[idx] += (edge - smoothedEdges[idx]) * 0.25;
 
-              // Buscar zona más oscura en el área central para modo AUTO
               if (r > rows * 0.25 && r < rows * 0.78 && c > cols * 0.2 && c < cols * 0.8) {
                 if (smoothedHeights[idx] < darkestVal) {
                   darkestVal = smoothedHeights[idx];
@@ -362,7 +291,6 @@
                 }
               }
 
-              // Deformación 3D-like basada en profundidad estimada + bordes + leve ondulación
               const depthOffset = (smoothedHeights[idx] - 0.5) * 34;
               const wave = Math.sin(now * 0.0018 + c * 0.45 + r * 0.35) * 2.2;
               const px = c * cellW + gx * 26 + wave;
@@ -372,10 +300,8 @@
             }
           }
 
-          // Dibujar malla geométrica cian/verde
           drawMesh(points, cols, rows);
 
-          // Lógica de presencia automática en zonas oscuras
           if (autoMode && !presence.active) {
             presence.cooldown -= dt;
             if (presence.cooldown <= 0 && darkestVal < 0.22 && Math.random() < 0.015) {
@@ -384,7 +310,6 @@
             }
           }
 
-          // Actualizar y dibujar presencia si está activa
           if (presence.active) {
             updateAndDrawPresence(dt, now, w, h);
           }
@@ -397,7 +322,6 @@
         ctx.save();
         ctx.lineWidth = 1.05;
 
-        // Líneas horizontales
         for (let r = 0; r <= rows; r++) {
           ctx.beginPath();
           for (let c = 0; c <= cols; c++) {
@@ -410,7 +334,6 @@
           ctx.stroke();
         }
 
-        // Líneas verticales
         for (let c = 0; c <= cols; c++) {
           ctx.beginPath();
           for (let r = 0; r <= rows; r++) {
@@ -423,7 +346,6 @@
           ctx.stroke();
         }
 
-        // Resaltar nodos en bordes fuertes (esquinas de puertas/paredes)
         for (let i = 0; i < points.length; i++) {
           const p = points[i];
           if (p.e > 0.38) {
@@ -459,14 +381,11 @@
         ctx.save();
         ctx.globalAlpha = presence.alpha;
 
-        // 1. Silueta humanoide con malla interior cian/verde
         ctx.save();
         ctx.beginPath();
-        // Cabeza
         const headR = figW * 0.19;
         const headY = cy - figH * 0.34;
         ctx.arc(cx, headY, headR, 0, Math.PI * 2);
-        // Torso y hombros
         ctx.moveTo(cx - figW * 0.36, cy - figH * 0.06);
         ctx.quadraticCurveTo(cx - figW * 0.34, cy - figH * 0.20, cx - headR * 0.7, cy - figH * 0.21);
         ctx.lineTo(cx + headR * 0.7, cy - figH * 0.21);
@@ -475,11 +394,9 @@
         ctx.lineTo(cx - figW * 0.42, cy + figH * 0.34);
         ctx.closePath();
 
-        // Fondo ligeramente oscuro para contraste
         ctx.fillStyle = 'rgba(10, 35, 38, 0.38)';
         ctx.fill();
 
-        // Recortar malla dentro de la silueta
         ctx.clip();
         const step = Math.max(8, figW / 7);
         ctx.strokeStyle = 'rgba(92, 245, 208, 0.82)';
@@ -501,7 +418,6 @@
         }
         ctx.restore();
 
-        // 2. Corchetes rojos/naranjas de rastreo alrededor de la silueta
         const boxX = cx - figW * 0.52;
         const boxY = cy - figH * 0.54;
         const boxW = figW * 1.04;
@@ -513,26 +429,21 @@
         ctx.shadowColor = 'rgba(245, 80, 60, 0.5)';
         ctx.shadowBlur = 8;
 
-        // Esquina superior izquierda
         ctx.beginPath();
         ctx.moveTo(boxX, boxY + corner);
         ctx.lineTo(boxX, boxY);
         ctx.lineTo(boxX + corner, boxY);
-        // Superior derecha
         ctx.moveTo(boxX + boxW - corner, boxY);
         ctx.lineTo(boxX + boxW, boxY);
         ctx.lineTo(boxX + boxW, boxY + corner);
-        // Inferior izquierda
         ctx.moveTo(boxX, boxY + boxH - corner);
         ctx.lineTo(boxX, boxY + boxH);
         ctx.lineTo(boxX + corner, boxY + boxH);
-        // Inferior derecha
         ctx.moveTo(boxX + boxW - corner, boxY + boxH);
         ctx.lineTo(boxX + boxW, boxY + boxH);
         ctx.lineTo(boxX + boxW, boxY + boxH - corner);
         ctx.stroke();
 
-        // 3. Etiqueta roja "Presencias inexplicables" encima del recuadro
         const label = 'Presencias inexplicables';
         ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         const textW = ctx.measureText(label).width;
