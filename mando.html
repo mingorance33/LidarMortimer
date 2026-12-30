@@ -2,559 +2,185 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>LidarMortimer — Escáner Geométrico</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mando — LidarMortimer</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      color: #fff;
-    }
-
-    #app {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-
-    video#camera {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      filter: contrast(1.08) brightness(0.95);
-    }
-
-    canvas#overlay {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-
-    #startScreen {
-      position: absolute;
-      inset: 0;
-      z-index: 30;
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #071113;
+      color: #e6fff9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
       gap: 18px;
-      background: radial-gradient(circle at center, #081c1e 0%, #000 75%);
-      padding: 24px;
-      text-align: center;
+      max-width: 460px;
+      margin: 0 auto;
     }
 
-    #startScreen h1 {
-      font-size: 1.5rem;
-      letter-spacing: 0.18em;
+    h1 {
+      font-family: "SF Mono", "Menlo", monospace;
+      font-size: 1.2rem;
       color: #67f3d5;
-      font-weight: 600;
-    }
-
-    #startScreen p {
-      font-size: 0.9rem;
-      color: #9bb8b3;
-      max-width: 300px;
-      line-height: 1.45;
-    }
-
-    #btnStart {
-      background: rgba(58, 224, 191, 0.16);
-      border: 1px solid #4ef2ce;
-      color: #aefcf0;
-      padding: 14px 28px;
-      border-radius: 999px;
-      font-size: 0.95rem;
       letter-spacing: 0.12em;
-      text-transform: uppercase;
-      cursor: pointer;
+      text-align: center;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(103, 243, 213, 0.2);
     }
 
-    #topRightHud {
-      position: absolute;
-      top: calc(14px + env(safe-area-inset-top));
-      right: 14px;
-      z-index: 20;
+    .card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(103, 243, 213, 0.18);
+      border-radius: 12px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      align-items: flex-end;
+      gap: 10px;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: #8eb8b0;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    input, select {
+      width: 100%;
+      background: #0d1d21;
+      border: 1px solid rgba(103, 243, 213, 0.3);
+      color: #fff;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
 
-    #brandHud {
-      font-family: "SF Mono", "Menlo", "Consolas", monospace;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      color: rgba(110, 245, 220, 0.92);
-      text-shadow: 0 0 10px rgba(72, 236, 204, 0.6);
-      pointer-events: none;
+    .pos-btn {
+      background: #0d1d21;
+      border: 1px solid rgba(103, 243, 213, 0.25);
+      color: #b7fff0;
+      padding: 11px 6px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
     }
 
-    .ctrl-btn {
-      background: rgba(0, 0, 0, 0.52);
-      border: 1px solid rgba(103, 243, 213, 0.35);
-      color: #b7fff0;
-      font-size: 11px;
-      padding: 7px 11px;
-      border-radius: 8px;
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+    .pos-btn.active {
+      background: rgba(78, 242, 206, 0.22);
+      border-color: #4ef2ce;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    #btnSend {
+      background: #d94636;
+      border: none;
+      color: #fff;
+      padding: 16px;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       cursor: pointer;
+      box-shadow: 0 4px 18px rgba(217, 70, 54, 0.35);
+    }
+
+    #btnSend:active {
+      transform: scale(0.98);
+    }
+
+    #status {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #67f3d5;
+      min-height: 20px;
     }
   </style>
 </head>
 <body>
-  <div id="app">
-    <video id="camera" autoplay playsinline muted></video>
-    <canvas id="overlay"></canvas>
+  <h1>MANDO LIDARMORTIMER</h1>
 
-    <div id="topRightHud">
-      <div id="brandHud">LidarMortimer</div>
-      <button id="btnDensity" class="ctrl-btn">MALLA: MEDIA</button>
-    </div>
+  <div class="card">
+    <label for="labelInput">Texto de la etiqueta roja</label>
+    <input id="labelInput" type="text" value="Presencias inexplicables" placeholder="Ej: Detrás de ti" />
+  </div>
 
-    <div id="startScreen">
-      <h1>LidarMortimer</h1>
-      <p>Escáner de malla geométrica en tiempo real sobre la cámara trasera.</p>
-      <button id="btnStart">Iniciar Escáner</button>
+  <div class="card">
+    <label for="silhouetteSelect">Tipo de silueta</label>
+    <select id="silhouetteSelect">
+      <option value="random">Aleatoria</option>
+      <option value="0">Encapuchado / Espectro alto</option>
+      <option value="1">Brazos extendidos</option>
+      <option value="2">Acechando (cabeza ladeada)</option>
+      <option value="3">Silueta infantil</option>
+      <option value="4">Busto flotante</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <label>Posición en pantalla</label>
+    <div class="row">
+      <button class="pos-btn" data-pos="left">Izquierda</button>
+      <button class="pos-btn active" data-pos="center">Centro</button>
+      <button class="pos-btn" data-pos="right">Derecha</button>
     </div>
   </div>
 
+  <button id="btnSend">Lanzar Presencia Ahora</button>
+  <div id="status"></div>
+
   <script>
     (() => {
-      // Debe coincidir exactamente con el de mando.html
+      // Debe coincidir exactamente con el de index.html
       const CANAL_SECRETO = 'lidarmortimer-7492';
 
-      const video = document.getElementById('camera');
-      const canvas = document.getElementById('overlay');
-      const ctx = canvas.getContext('2d');
+      const labelInput = document.getElementById('labelInput');
+      const silhouetteSelect = document.getElementById('silhouetteSelect');
+      const posButtons = document.querySelectorAll('.pos-btn');
+      const btnSend = document.getElementById('btnSend');
+      const status = document.getElementById('status');
 
-      const startScreen = document.getElementById('startScreen');
-      const btnStart = document.getElementById('btnStart');
-      const btnDensity = document.getElementById('btnDensity');
+      let selectedPos = 'center';
 
-      const procCanvas = document.createElement('canvas');
-      const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
-
-      const GRID_PRESETS = [
-        { label: 'BAJA', cols: 16, rows: 12 },
-        { label: 'MEDIA', cols: 22, rows: 16 },
-        { label: 'ALTA', cols: 28, rows: 20 }
-      ];
-      let densityIdx = 1;
-      let running = false;
-
-      let smoothedHeights = [];
-      let smoothedEdges = [];
-
-      const SILHOUETTE_COUNT = 5;
-
-      const presence = {
-        active: false,
-        x: 0.5,
-        y: 0.62,
-        scale: 1.0,
-        alpha: 0,
-        timer: 0,
-        duration: 4800,
-        type: 0,
-        flip: 1,
-        label: 'Presencias inexplicables'
-      };
-
-      function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.floor(window.innerWidth * dpr);
-        canvas.height = Math.floor(window.innerHeight * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-
-      window.addEventListener('resize', resize);
-      resize();
-
-      // Solo dispara presencias cuando recibe una orden desde mando.html
-      function connectRemote() {
-        const es = new EventSource(`https://ntfy.sh/${CANAL_SECRETO}/sse`);
-        es.onmessage = (event) => {
-          try {
-            const payload = JSON.parse(event.data);
-            if (payload.event !== 'message' || !payload.message) return;
-
-            let cmd = {};
-            try {
-              cmd = JSON.parse(payload.message);
-            } catch {
-              cmd = { label: payload.message };
-            }
-
-            let nx = 0.5;
-            if (cmd.pos === 'left') nx = 0.28;
-            else if (cmd.pos === 'right') nx = 0.72;
-            else if (cmd.pos === 'random') nx = 0.28 + Math.random() * 0.44;
-
-            const ny = 0.54 + (Math.random() - 0.5) * 0.12;
-            const forcedType = typeof cmd.type === 'number' ? cmd.type : null;
-            const label = (cmd.label && cmd.label.trim()) ? cmd.label.trim() : 'Presencias inexplicables';
-
-            spawnPresence(nx, ny, forcedType, label);
-          } catch (err) {
-            console.error('Error procesando señal remota:', err);
-          }
-        };
-      }
-
-      async function startCamera() {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: { ideal: 'environment' },
-              width: { ideal: 1280 },
-              height: { ideal: 720 }
-            },
-            audio: false
-          });
-          video.srcObject = stream;
-          await video.play();
-          startScreen.style.display = 'none';
-          running = true;
-          connectRemote();
-          requestAnimationFrame(loop);
-        } catch (err) {
-          alert('No se pudo acceder a la cámara. Asegúrate de abrir la web en HTTPS (Netlify) y dar permisos.');
-          console.error(err);
-        }
-      }
-
-      btnStart.addEventListener('click', startCamera);
-
-      btnDensity.addEventListener('click', () => {
-        densityIdx = (densityIdx + 1) % GRID_PRESETS.length;
-        btnDensity.textContent = `MALLA: ${GRID_PRESETS[densityIdx].label}`;
-        smoothedHeights = [];
-        smoothedEdges = [];
+      posButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          posButtons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          selectedPos = btn.dataset.pos;
+        });
       });
 
-      function spawnPresence(nx, ny, forcedType = null, label = 'Presencias inexplicables') {
-        presence.active = true;
-        presence.x = nx;
-        presence.y = ny;
-        presence.scale = 0.85 + Math.random() * 0.32;
-        presence.alpha = 0;
-        presence.timer = 0;
-        presence.duration = 4500 + Math.random() * 1800;
-        presence.type = forcedType !== null ? forcedType : Math.floor(Math.random() * SILHOUETTE_COUNT);
-        presence.flip = Math.random() < 0.5 ? 1 : -1;
-        presence.label = label;
-      }
+      btnSend.addEventListener('click', async () => {
+        const typeVal = silhouetteSelect.value === 'random' ? null : Number(silhouetteSelect.value);
+        const payload = {
+          label: labelInput.value.trim() || 'Presencias inexplicables',
+          type: typeVal,
+          pos: selectedPos
+        };
 
-      let lastTime = performance.now();
-
-      function loop(now) {
-        if (!running) return;
-        const dt = Math.min(50, now - lastTime);
-        lastTime = now;
-
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        ctx.clearRect(0, 0, w, h);
-
-        if (video.readyState >= 2) {
-          const { cols, rows } = GRID_PRESETS[densityIdx];
-          procCanvas.width = cols + 1;
-          procCanvas.height = rows + 1;
-
-          procCtx.drawImage(video, 0, 0, cols + 1, rows + 1);
-          const img = procCtx.getImageData(0, 0, cols + 1, rows + 1).data;
-
-          const total = (cols + 1) * (rows + 1);
-          if (smoothedHeights.length !== total) {
-            smoothedHeights = new Float32Array(total);
-            smoothedEdges = new Float32Array(total);
-          }
-
-          const luma = new Float32Array(total);
-          for (let i = 0; i < total; i++) {
-            const p = i * 4;
-            luma[i] = (0.299 * img[p] + 0.587 * img[p + 1] + 0.114 * img[p + 2]) / 255;
-          }
-
-          const points = new Array(total);
-          const cellW = w / cols;
-          const cellH = h / rows;
-
-          for (let r = 0; r <= rows; r++) {
-            for (let c = 0; c <= cols; c++) {
-              const idx = r * (cols + 1) + c;
-              const val = luma[idx];
-
-              const left = luma[r * (cols + 1) + Math.max(0, c - 1)];
-              const right = luma[r * (cols + 1) + Math.min(cols, c + 1)];
-              const up = luma[Math.max(0, r - 1) * (cols + 1) + c];
-              const down = luma[Math.min(rows, r + 1) * (cols + 1) + c];
-
-              const gx = right - left;
-              const gy = down - up;
-              const edge = Math.min(1, Math.hypot(gx, gy) * 2.4);
-
-              smoothedHeights[idx] += (val - smoothedHeights[idx]) * 0.22;
-              smoothedEdges[idx] += (edge - smoothedEdges[idx]) * 0.25;
-
-              const depthOffset = (smoothedHeights[idx] - 0.5) * 34;
-              const wave = Math.sin(now * 0.0018 + c * 0.45 + r * 0.35) * 2.2;
-              const px = c * cellW + gx * 26 + wave;
-              const py = r * cellH - depthOffset + gy * 26;
-
-              points[idx] = { x: px, y: py, e: smoothedEdges[idx], l: smoothedHeights[idx] };
-            }
-          }
-
-          drawMesh(points, cols, rows);
-
-          if (presence.active) {
-            updateAndDrawPresence(dt, now, w, h);
-          }
+        status.textContent = 'Enviando señal...';
+        try {
+          const res = await fetch(`https://ntfy.sh/${CANAL_SECRETO}`, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error('Error HTTP ' + res.status);
+          status.textContent = 'Presencia enviada al escáner';
+          setTimeout(() => { status.textContent = ''; }, 2500);
+        } catch (err) {
+          status.textContent = 'Error al enviar. Revisa tu conexión.';
+          console.error(err);
         }
-
-        requestAnimationFrame(loop);
-      }
-
-      function drawMesh(points, cols, rows) {
-        ctx.save();
-        ctx.lineWidth = 1.05;
-
-        for (let r = 0; r <= rows; r++) {
-          ctx.beginPath();
-          for (let c = 0; c <= cols; c++) {
-            const p = points[r * (cols + 1) + c];
-            if (c === 0) ctx.moveTo(p.x, p.y);
-            else ctx.lineTo(p.x, p.y);
-          }
-          const alpha = 0.24 + (r / rows) * 0.14;
-          ctx.strokeStyle = `rgba(76, 235, 198, ${alpha.toFixed(2)})`;
-          ctx.stroke();
-        }
-
-        for (let c = 0; c <= cols; c++) {
-          ctx.beginPath();
-          for (let r = 0; r <= rows; r++) {
-            const p = points[r * (cols + 1) + c];
-            if (r === 0) ctx.moveTo(p.x, p.y);
-            else ctx.lineTo(p.x, p.y);
-          }
-          const alpha = 0.22 + (c % 2 === 0 ? 0.1 : 0.04);
-          ctx.strokeStyle = `rgba(68, 210, 224, ${alpha.toFixed(2)})`;
-          ctx.stroke();
-        }
-
-        for (let i = 0; i < points.length; i++) {
-          const p = points[i];
-          if (p.e > 0.38) {
-            ctx.fillStyle = `rgba(120, 255, 220, ${Math.min(0.65, p.e)})`;
-            ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
-          }
-        }
-
-        ctx.restore();
-      }
-
-      function traceRandomSilhouette(type, w, h) {
-        ctx.beginPath();
-
-        if (type === 0) {
-          ctx.moveTo(0, -h * 0.48);
-          ctx.quadraticCurveTo(w * 0.26, -h * 0.46, w * 0.24, -h * 0.24);
-          ctx.quadraticCurveTo(w * 0.40, -h * 0.16, w * 0.42, h * 0.06);
-          ctx.lineTo(w * 0.46, h * 0.42);
-          ctx.quadraticCurveTo(w * 0.20, h * 0.36, 0, h * 0.44);
-          ctx.quadraticCurveTo(-w * 0.20, h * 0.36, -w * 0.46, h * 0.42);
-          ctx.lineTo(-w * 0.42, h * 0.06);
-          ctx.quadraticCurveTo(-w * 0.40, -h * 0.16, -w * 0.24, -h * 0.24);
-          ctx.quadraticCurveTo(-w * 0.26, -h * 0.46, 0, -h * 0.48);
-          ctx.closePath();
-        } else if (type === 1) {
-          const headR = w * 0.16;
-          ctx.arc(0, -h * 0.34, headR, 0, Math.PI * 2);
-          ctx.moveTo(-w * 0.14, -h * 0.18);
-          ctx.lineTo(w * 0.14, -h * 0.18);
-          ctx.lineTo(w * 0.52, -h * 0.04);
-          ctx.lineTo(w * 0.48, h * 0.06);
-          ctx.lineTo(w * 0.22, -h * 0.02);
-          ctx.lineTo(w * 0.26, h * 0.42);
-          ctx.lineTo(w * 0.06, h * 0.42);
-          ctx.lineTo(w * 0.04, h * 0.14);
-          ctx.lineTo(-w * 0.04, h * 0.14);
-          ctx.lineTo(-w * 0.06, h * 0.42);
-          ctx.lineTo(-w * 0.26, h * 0.42);
-          ctx.lineTo(-w * 0.22, -h * 0.02);
-          ctx.lineTo(-w * 0.48, h * 0.06);
-          ctx.lineTo(-w * 0.52, -h * 0.04);
-          ctx.closePath();
-        } else if (type === 2) {
-          const headR = w * 0.18;
-          ctx.arc(w * 0.12, -h * 0.28, headR, 0, Math.PI * 2);
-          ctx.moveTo(-w * 0.36, -h * 0.08);
-          ctx.quadraticCurveTo(-w * 0.26, -h * 0.22, w * 0.04, -h * 0.16);
-          ctx.quadraticCurveTo(w * 0.36, -h * 0.12, w * 0.38, h * 0.08);
-          ctx.lineTo(w * 0.34, h * 0.40);
-          ctx.lineTo(-w * 0.42, h * 0.40);
-          ctx.closePath();
-        } else if (type === 3) {
-          const headR = w * 0.18;
-          ctx.arc(0, -h * 0.20, headR, 0, Math.PI * 2);
-          ctx.moveTo(-w * 0.24, -h * 0.02);
-          ctx.quadraticCurveTo(0, -h * 0.06, w * 0.24, -h * 0.02);
-          ctx.lineTo(w * 0.30, h * 0.26);
-          ctx.lineTo(w * 0.16, h * 0.26);
-          ctx.lineTo(w * 0.14, h * 0.44);
-          ctx.lineTo(w * 0.03, h * 0.44);
-          ctx.lineTo(w * 0.02, h * 0.26);
-          ctx.lineTo(-w * 0.02, h * 0.26);
-          ctx.lineTo(-w * 0.03, h * 0.44);
-          ctx.lineTo(-w * 0.14, h * 0.44);
-          ctx.lineTo(-w * 0.16, h * 0.26);
-          ctx.lineTo(-w * 0.30, h * 0.26);
-          ctx.closePath();
-        } else {
-          const headR = w * 0.19;
-          ctx.arc(-w * 0.04, -h * 0.34, headR, 0, Math.PI * 2);
-          ctx.moveTo(-w * 0.38, -h * 0.04);
-          ctx.quadraticCurveTo(-w * 0.34, -h * 0.20, -headR * 0.7, -h * 0.20);
-          ctx.lineTo(headR * 0.8, -h * 0.18);
-          ctx.quadraticCurveTo(w * 0.38, -h * 0.16, w * 0.40, h * 0.06);
-          ctx.quadraticCurveTo(w * 0.26, h * 0.34, 0, h * 0.26);
-          ctx.quadraticCurveTo(-w * 0.28, h * 0.38, -w * 0.42, h * 0.16);
-          ctx.closePath();
-        }
-      }
-
-      function updateAndDrawPresence(dt, now, w, h) {
-        presence.timer += dt;
-        const fadeIn = 700;
-        const fadeOut = 900;
-
-        if (presence.timer < fadeIn) {
-          presence.alpha = presence.timer / fadeIn;
-        } else if (presence.timer < presence.duration - fadeOut) {
-          presence.alpha = 0.88 + Math.sin(now * 0.012) * 0.12;
-        } else if (presence.timer < presence.duration) {
-          presence.alpha = Math.max(0, (presence.duration - presence.timer) / fadeOut);
-        } else {
-          presence.active = false;
-          return;
-        }
-
-        const cx = presence.x * w + Math.sin(now * 0.0025) * 4;
-        const cy = presence.y * h + Math.cos(now * 0.003) * 3;
-        const figW = Math.min(w, h) * 0.25 * presence.scale;
-        const figH = figW * 1.45;
-
-        ctx.save();
-        ctx.globalAlpha = presence.alpha;
-
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(presence.flip, 1);
-
-        traceRandomSilhouette(presence.type, figW, figH);
-        ctx.fillStyle = 'rgba(10, 35, 38, 0.38)';
-        ctx.fill();
-
-        ctx.clip();
-        const step = Math.max(8, figW / 7);
-        ctx.strokeStyle = 'rgba(92, 245, 208, 0.82)';
-        ctx.lineWidth = 1.25;
-        ctx.shadowColor = 'rgba(72, 240, 200, 0.7)';
-        ctx.shadowBlur = 6;
-
-        for (let x = -figW * 0.6; x <= figW * 0.6; x += step) {
-          ctx.beginPath();
-          ctx.moveTo(x, -figH * 0.55);
-          ctx.lineTo(x + Math.sin(now * 0.005 + x) * 2, figH * 0.5);
-          ctx.stroke();
-        }
-        for (let y = -figH * 0.55; y <= figH * 0.5; y += step) {
-          ctx.beginPath();
-          ctx.moveTo(-figW * 0.6, y);
-          ctx.lineTo(figW * 0.6, y + Math.cos(now * 0.005 + y) * 2);
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        const boxX = cx - figW * 0.54;
-        const boxY = cy - figH * 0.52;
-        const boxW = figW * 1.08;
-        const boxH = figH * 0.98;
-        const corner = 16;
-
-        ctx.strokeStyle = 'rgba(245, 92, 68, 0.92)';
-        ctx.lineWidth = 2.2;
-        ctx.shadowColor = 'rgba(245, 80, 60, 0.5)';
-        ctx.shadowBlur = 8;
-
-        ctx.beginPath();
-        ctx.moveTo(boxX, boxY + corner);
-        ctx.lineTo(boxX, boxY);
-        ctx.lineTo(boxX + corner, boxY);
-        ctx.moveTo(boxX + boxW - corner, boxY);
-        ctx.lineTo(boxX + boxW, boxY);
-        ctx.lineTo(boxX + boxW, boxY + corner);
-        ctx.moveTo(boxX, boxY + boxH - corner);
-        ctx.lineTo(boxX, boxY + boxH);
-        ctx.lineTo(boxX + corner, boxY + boxH);
-        ctx.moveTo(boxX + boxW - corner, boxY + boxH);
-        ctx.lineTo(boxX + boxW, boxY + boxH);
-        ctx.lineTo(boxX + boxW, boxY + boxH - corner);
-        ctx.stroke();
-
-        const label = presence.label || 'Presencias inexplicables';
-        ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-        const textW = ctx.measureText(label).width;
-        const padX = 12;
-        const pillW = textW + padX * 2;
-        const pillH = 26;
-        const pillX = cx - pillW / 2;
-        const pillY = boxY - pillH - 10;
-
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = 'rgba(220, 74, 58, 0.88)';
-        roundRect(ctx, pillX, pillY, pillW, pillH, 5);
-        ctx.fill();
-
-        ctx.fillStyle = '#fff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, cx, pillY + pillH / 2 + 0.5);
-
-        ctx.restore();
-      }
-
-      function roundRect(c, x, y, w, h, r) {
-        c.beginPath();
-        c.moveTo(x + r, y);
-        c.arcTo(x + w, y, x + w, y + h, r);
-        c.arcTo(x + w, y + h, x, y + h, r);
-        c.arcTo(x, y + h, x, y, r);
-        c.arcTo(x, y, x + w, y, r);
-        c.closePath();
-      }
+      });
     })();
   </script>
 </body>
