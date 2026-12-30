@@ -140,7 +140,7 @@
 
   <script>
     (() => {
-      // Cambia este nombre por uno privado (debe ser idéntico en mando.html)
+      // Debe coincidir exactamente con el de mando.html
       const CANAL_SECRETO = 'lidarmortimer-7492';
 
       const video = document.getElementById('camera');
@@ -160,13 +160,10 @@
         { label: 'ALTA', cols: 28, rows: 20 }
       ];
       let densityIdx = 1;
-      const autoMode = true;
       let running = false;
 
       let smoothedHeights = [];
       let smoothedEdges = [];
-      let prevLuma = [];
-      let smoothedMotion = 0;
 
       const SILHOUETTE_COUNT = 5;
 
@@ -178,7 +175,6 @@
         alpha: 0,
         timer: 0,
         duration: 4800,
-        cooldown: 0,
         type: 0,
         flip: 1,
         label: 'Presencias inexplicables'
@@ -194,7 +190,7 @@
       window.addEventListener('resize', resize);
       resize();
 
-      // Conexión en tiempo real con mando.html vía ntfy.sh
+      // Solo dispara presencias cuando recibe una orden desde mando.html
       function connectRemote() {
         const es = new EventSource(`https://ntfy.sh/${CANAL_SECRETO}/sse`);
         es.onmessage = (event) => {
@@ -206,7 +202,6 @@
             try {
               cmd = JSON.parse(payload.message);
             } catch {
-              // Si mandas texto plano desde cualquier app de ntfy, lo usa como etiqueta
               cmd = { label: payload.message };
             }
 
@@ -255,8 +250,6 @@
         btnDensity.textContent = `MALLA: ${GRID_PRESETS[densityIdx].label}`;
         smoothedHeights = [];
         smoothedEdges = [];
-        prevLuma = [];
-        smoothedMotion = 0;
       });
 
       function spawnPresence(nx, ny, forcedType = null, label = 'Presencias inexplicables') {
@@ -295,29 +288,13 @@
           if (smoothedHeights.length !== total) {
             smoothedHeights = new Float32Array(total);
             smoothedEdges = new Float32Array(total);
-            prevLuma = new Float32Array(total);
           }
 
           const luma = new Float32Array(total);
-          let sumLuma = 0;
-          let sumDiff = 0;
-
           for (let i = 0; i < total; i++) {
             const p = i * 4;
-            const val = (0.299 * img[p] + 0.587 * img[p + 1] + 0.114 * img[p + 2]) / 255;
-            luma[i] = val;
-            sumLuma += val;
-            sumDiff += Math.abs(val - prevLuma[i]);
-            prevLuma[i] = val;
+            luma[i] = (0.299 * img[p] + 0.587 * img[p + 1] + 0.114 * img[p + 2]) / 255;
           }
-
-          const avgLuma = sumLuma / total;
-          const frameMotion = sumDiff / total;
-          smoothedMotion += (frameMotion - smoothedMotion) * 0.15;
-
-          let darkestVal = 1;
-          let darkestX = 0.5;
-          let darkestY = 0.6;
 
           const points = new Array(total);
           const cellW = w / cols;
@@ -340,14 +317,6 @@
               smoothedHeights[idx] += (val - smoothedHeights[idx]) * 0.22;
               smoothedEdges[idx] += (edge - smoothedEdges[idx]) * 0.25;
 
-              if (r > rows * 0.25 && r < rows * 0.78 && c > cols * 0.2 && c < cols * 0.8) {
-                if (smoothedHeights[idx] < darkestVal) {
-                  darkestVal = smoothedHeights[idx];
-                  darkestX = c / cols;
-                  darkestY = r / rows;
-                }
-              }
-
               const depthOffset = (smoothedHeights[idx] - 0.5) * 34;
               const wave = Math.sin(now * 0.0018 + c * 0.45 + r * 0.35) * 2.2;
               const px = c * cellW + gx * 26 + wave;
@@ -358,17 +327,6 @@
           }
 
           drawMesh(points, cols, rows);
-
-          const isCompletelyDark = avgLuma < 0.06;
-          const isAlmostStatic = smoothedMotion < 0.012;
-
-          if (autoMode && !presence.active && !isCompletelyDark && !isAlmostStatic) {
-            presence.cooldown -= dt;
-            if (presence.cooldown <= 0 && darkestVal < 0.22 && Math.random() < 0.015) {
-              spawnPresence(darkestX, Math.min(0.68, Math.max(0.42, darkestY)));
-              presence.cooldown = 9000;
-            }
-          }
 
           if (presence.active) {
             updateAndDrawPresence(dt, now, w, h);
