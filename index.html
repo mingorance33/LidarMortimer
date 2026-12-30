@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>ESPECTRO / SPIRIT — Escáner Geométrico</title>
+  <title>LidarMortimer — Escáner Geométrico</title>
   <style>
     * {
       box-sizing: border-box;
@@ -63,8 +63,8 @@
     }
 
     #startScreen h1 {
-      font-size: 1.4rem;
-      letter-spacing: 0.22em;
+      font-size: 1.5rem;
+      letter-spacing: 0.18em;
       color: #67f3d5;
       font-weight: 600;
     }
@@ -88,26 +88,26 @@
       cursor: pointer;
     }
 
-    /* Etiqueta inferior izquierda */
-    #brandHud {
+    /* Bloque superior derecho: título LidarMortimer + botón Malla */
+    #topRightHud {
       position: absolute;
-      left: 16px;
-      bottom: calc(16px + env(safe-area-inset-bottom));
-      z-index: 10;
-      font-family: "SF Mono", "Menlo", "Consolas", monospace;
-      font-size: 13px;
-      letter-spacing: 0.12em;
-      color: rgba(110, 245, 220, 0.85);
-      text-shadow: 0 0 8px rgba(72, 236, 204, 0.55);
-      pointer-events: none;
+      top: calc(14px + env(safe-area-inset-top));
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
     }
 
-    /* Único botón en la esquina superior derecha */
-    #controls {
-      position: absolute;
-      top: calc(12px + env(safe-area-inset-top));
-      right: 12px;
-      z-index: 20;
+    #brandHud {
+      font-family: "SF Mono", "Menlo", "Consolas", monospace;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: rgba(110, 245, 220, 0.92);
+      text-shadow: 0 0 10px rgba(72, 236, 204, 0.6);
+      pointer-events: none;
     }
 
     .ctrl-btn {
@@ -128,14 +128,13 @@
     <video id="camera" autoplay playsinline muted></video>
     <canvas id="overlay"></canvas>
 
-    <div id="brandHud">ESPECTRO / SPIRIT</div>
-
-    <div id="controls">
+    <div id="topRightHud">
+      <div id="brandHud">LidarMortimer</div>
       <button id="btnDensity" class="ctrl-btn">MALLA: MEDIA</button>
     </div>
 
     <div id="startScreen">
-      <h1>ESPECTRO / SPIRIT</h1>
+      <h1>LidarMortimer</h1>
       <p>Escáner de malla geométrica en tiempo real sobre la cámara trasera.</p>
       <button id="btnStart">Iniciar Escáner</button>
     </div>
@@ -166,6 +165,8 @@
       let smoothedHeights = [];
       let smoothedEdges = [];
 
+      const SILHOUETTE_COUNT = 5;
+
       const presence = {
         active: false,
         x: 0.5,
@@ -174,7 +175,9 @@
         alpha: 0,
         timer: 0,
         duration: 4800,
-        cooldown: 0
+        cooldown: 0,
+        type: 0,
+        flip: 1
       };
 
       function resize() {
@@ -221,10 +224,12 @@
         presence.active = true;
         presence.x = nx;
         presence.y = ny;
-        presence.scale = 0.85 + Math.random() * 0.35;
+        presence.scale = 0.82 + Math.random() * 0.38;
         presence.alpha = 0;
         presence.timer = 0;
         presence.duration = 4200 + Math.random() * 2000;
+        presence.type = Math.floor(Math.random() * SILHOUETTE_COUNT);
+        presence.flip = Math.random() < 0.5 ? 1 : -1;
       }
 
       let lastTime = performance.now();
@@ -357,6 +362,82 @@
         ctx.restore();
       }
 
+      // Traza una silueta aleatoria centrada en (0, 0) con dimensiones figW x figH
+      function traceRandomSilhouette(type, w, h) {
+        ctx.beginPath();
+
+        if (type === 0) {
+          // 0: Figura encapuchada / espectro alto
+          ctx.moveTo(0, -h * 0.48);
+          ctx.quadraticCurveTo(w * 0.26, -h * 0.46, w * 0.24, -h * 0.24);
+          ctx.quadraticCurveTo(w * 0.40, -h * 0.16, w * 0.42, h * 0.06);
+          ctx.lineTo(w * 0.46, h * 0.42);
+          ctx.quadraticCurveTo(w * 0.20, h * 0.36, 0, h * 0.44);
+          ctx.quadraticCurveTo(-w * 0.20, h * 0.36, -w * 0.46, h * 0.42);
+          ctx.lineTo(-w * 0.42, h * 0.06);
+          ctx.quadraticCurveTo(-w * 0.40, -h * 0.16, -w * 0.24, -h * 0.24);
+          ctx.quadraticCurveTo(-w * 0.26, -h * 0.46, 0, -h * 0.48);
+          ctx.closePath();
+        } else if (type === 1) {
+          // 1: Silueta con brazos extendidos
+          const headR = w * 0.16;
+          ctx.arc(0, -h * 0.34, headR, 0, Math.PI * 2);
+          ctx.moveTo(-w * 0.14, -h * 0.18);
+          ctx.lineTo(w * 0.14, -h * 0.18);
+          ctx.lineTo(w * 0.52, -h * 0.04);
+          ctx.lineTo(w * 0.48, h * 0.06);
+          ctx.lineTo(w * 0.22, -h * 0.02);
+          ctx.lineTo(w * 0.26, h * 0.42);
+          ctx.lineTo(w * 0.06, h * 0.42);
+          ctx.lineTo(w * 0.04, h * 0.14);
+          ctx.lineTo(-w * 0.04, h * 0.14);
+          ctx.lineTo(-w * 0.06, h * 0.42);
+          ctx.lineTo(-w * 0.26, h * 0.42);
+          ctx.lineTo(-w * 0.22, -h * 0.02);
+          ctx.lineTo(-w * 0.48, h * 0.06);
+          ctx.lineTo(-w * 0.52, -h * 0.04);
+          ctx.closePath();
+        } else if (type === 2) {
+          // 2: Figura acechando con cabeza ladeada
+          const headR = w * 0.18;
+          ctx.arc(w * 0.12, -h * 0.28, headR, 0, Math.PI * 2);
+          ctx.moveTo(-w * 0.36, -h * 0.08);
+          ctx.quadraticCurveTo(-w * 0.26, -h * 0.22, w * 0.04, -h * 0.16);
+          ctx.quadraticCurveTo(w * 0.36, -h * 0.12, w * 0.38, h * 0.08);
+          ctx.lineTo(w * 0.34, h * 0.40);
+          ctx.lineTo(-w * 0.42, h * 0.40);
+          ctx.closePath();
+        } else if (type === 3) {
+          // 3: Silueta infantil / pequeña de pie
+          const headR = w * 0.18;
+          ctx.arc(0, -h * 0.20, headR, 0, Math.PI * 2);
+          ctx.moveTo(-w * 0.24, -h * 0.02);
+          ctx.quadraticCurveTo(0, -h * 0.06, w * 0.24, -h * 0.02);
+          ctx.lineTo(w * 0.30, h * 0.26);
+          ctx.lineTo(w * 0.16, h * 0.26);
+          ctx.lineTo(w * 0.14, h * 0.44);
+          ctx.lineTo(w * 0.03, h * 0.44);
+          ctx.lineTo(w * 0.02, h * 0.26);
+          ctx.lineTo(-w * 0.02, h * 0.26);
+          ctx.lineTo(-w * 0.03, h * 0.44);
+          ctx.lineTo(-w * 0.14, h * 0.44);
+          ctx.lineTo(-w * 0.16, h * 0.26);
+          ctx.lineTo(-w * 0.30, h * 0.26);
+          ctx.closePath();
+        } else {
+          // 4: Busto flotante asimétrico
+          const headR = w * 0.19;
+          ctx.arc(-w * 0.04, -h * 0.34, headR, 0, Math.PI * 2);
+          ctx.moveTo(-w * 0.38, -h * 0.04);
+          ctx.quadraticCurveTo(-w * 0.34, -h * 0.20, -headR * 0.7, -h * 0.20);
+          ctx.lineTo(headR * 0.8, -h * 0.18);
+          ctx.quadraticCurveTo(w * 0.38, -h * 0.16, w * 0.40, h * 0.06);
+          ctx.quadraticCurveTo(w * 0.26, h * 0.34, 0, h * 0.26);
+          ctx.quadraticCurveTo(-w * 0.28, h * 0.38, -w * 0.42, h * 0.16);
+          ctx.closePath();
+        }
+      }
+
       function updateAndDrawPresence(dt, now, w, h) {
         presence.timer += dt;
         const fadeIn = 700;
@@ -375,25 +456,18 @@
 
         const cx = presence.x * w + Math.sin(now * 0.0025) * 4;
         const cy = presence.y * h + Math.cos(now * 0.003) * 3;
-        const figW = Math.min(w, h) * 0.24 * presence.scale;
+        const figW = Math.min(w, h) * 0.25 * presence.scale;
         const figH = figW * 1.45;
 
         ctx.save();
         ctx.globalAlpha = presence.alpha;
 
+        // 1. Silueta aleatoria con malla interior
         ctx.save();
-        ctx.beginPath();
-        const headR = figW * 0.19;
-        const headY = cy - figH * 0.34;
-        ctx.arc(cx, headY, headR, 0, Math.PI * 2);
-        ctx.moveTo(cx - figW * 0.36, cy - figH * 0.06);
-        ctx.quadraticCurveTo(cx - figW * 0.34, cy - figH * 0.20, cx - headR * 0.7, cy - figH * 0.21);
-        ctx.lineTo(cx + headR * 0.7, cy - figH * 0.21);
-        ctx.quadraticCurveTo(cx + figW * 0.34, cy - figH * 0.20, cx + figW * 0.36, cy - figH * 0.06);
-        ctx.lineTo(cx + figW * 0.42, cy + figH * 0.34);
-        ctx.lineTo(cx - figW * 0.42, cy + figH * 0.34);
-        ctx.closePath();
+        ctx.translate(cx, cy);
+        ctx.scale(presence.flip, 1);
 
+        traceRandomSilhouette(presence.type, figW, figH);
         ctx.fillStyle = 'rgba(10, 35, 38, 0.38)';
         ctx.fill();
 
@@ -404,24 +478,25 @@
         ctx.shadowColor = 'rgba(72, 240, 200, 0.7)';
         ctx.shadowBlur = 6;
 
-        for (let x = cx - figW * 0.5; x <= cx + figW * 0.5; x += step) {
+        for (let x = -figW * 0.6; x <= figW * 0.6; x += step) {
           ctx.beginPath();
-          ctx.moveTo(x, cy - figH * 0.55);
-          ctx.lineTo(x + Math.sin(now * 0.005 + x) * 2, cy + figH * 0.4);
+          ctx.moveTo(x, -figH * 0.55);
+          ctx.lineTo(x + Math.sin(now * 0.005 + x) * 2, figH * 0.5);
           ctx.stroke();
         }
-        for (let y = cy - figH * 0.55; y <= cy + figH * 0.4; y += step) {
+        for (let y = -figH * 0.55; y <= figH * 0.5; y += step) {
           ctx.beginPath();
-          ctx.moveTo(cx - figW * 0.5, y);
-          ctx.lineTo(cx + figW * 0.5, y + Math.cos(now * 0.005 + y) * 2);
+          ctx.moveTo(-figW * 0.6, y);
+          ctx.lineTo(figW * 0.6, y + Math.cos(now * 0.005 + y) * 2);
           ctx.stroke();
         }
         ctx.restore();
 
-        const boxX = cx - figW * 0.52;
-        const boxY = cy - figH * 0.54;
-        const boxW = figW * 1.04;
-        const boxH = figH * 0.94;
+        // 2. Corchetes rojos/naranjas de rastreo
+        const boxX = cx - figW * 0.54;
+        const boxY = cy - figH * 0.52;
+        const boxW = figW * 1.08;
+        const boxH = figH * 0.98;
         const corner = 16;
 
         ctx.strokeStyle = 'rgba(245, 92, 68, 0.92)';
@@ -444,6 +519,7 @@
         ctx.lineTo(boxX + boxW, boxY + boxH - corner);
         ctx.stroke();
 
+        // 3. Etiqueta roja "Presencias inexplicables"
         const label = 'Presencias inexplicables';
         ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         const textW = ctx.measureText(label).width;
