@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>LidarMortimer — Escáner Geométrico</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -141,7 +142,8 @@
   <script>
     (() => {
       // Debe coincidir exactamente con el de mando.html
-      const CANAL_SECRETO = 'lidarmortimer-7492';
+      const TOPIC = 'lidarmortimer/7492/cmd';
+      const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
 
       const video = document.getElementById('camera');
       const canvas = document.getElementById('overlay');
@@ -190,21 +192,21 @@
       window.addEventListener('resize', resize);
       resize();
 
-      // Solo dispara presencias cuando recibe una orden desde mando.html
       function connectRemote() {
-        const es = new EventSource(`https://ntfy.sh/${CANAL_SECRETO}/sse`);
-        es.onmessage = (event) => {
+        const client = mqtt.connect(BROKER_URL, {
+          clientId: 'lidar_rx_' + Math.random().toString(16).slice(2, 10),
+          clean: true,
+          reconnectPeriod: 2000
+        });
+
+        client.on('connect', () => {
+          client.subscribe(TOPIC);
+        });
+
+        client.on('message', (topic, message) => {
+          if (topic !== TOPIC) return;
           try {
-            const payload = JSON.parse(event.data);
-            if (payload.event !== 'message' || !payload.message) return;
-
-            let cmd = {};
-            try {
-              cmd = JSON.parse(payload.message);
-            } catch {
-              cmd = { label: payload.message };
-            }
-
+            const cmd = JSON.parse(message.toString());
             let nx = 0.5;
             if (cmd.pos === 'left') nx = 0.28;
             else if (cmd.pos === 'right') nx = 0.72;
@@ -218,7 +220,7 @@
           } catch (err) {
             console.error('Error procesando señal remota:', err);
           }
-        };
+        });
       }
 
       async function startCamera() {
