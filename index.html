@@ -129,7 +129,7 @@
 
     <div id="topRightHud">
       <div id="brandHud">LidarMortimer</div>
-      <button id="btnDensity" class="ctrl-btn">MALLA: MEDIA</button>
+      <button id="btnDensity" class="ctrl-btn">MALLA: ALTA</button>
     </div>
 
     <div id="startScreen">
@@ -165,38 +165,36 @@
         { label: 'MEDIA', cols: 22, rows: 16 },
         { label: 'ALTA', cols: 28, rows: 20 }
       ];
-      let densityIdx = 1;
+      let densityIdx = 2; // Malla ALTA por defecto
       let running = false;
 
       let smoothedHeights = [];
       let smoothedEdges = [];
 
-      // Orientación del dispositivo (giroscopio)
       const gyro = {
         available: false,
-        alpha: 0, // 0..360 (giro horizontal)
-        beta: 90  // inclinación vertical
+        alpha: 0,
+        beta: 90
       };
 
-      // Audio clínico (Web Audio API)
       let audioCtx = null;
       let humOsc = null;
       let humGain = null;
       let nextTickTime = 0;
 
       const SILHOUETTE_COUNT = 5;
+      const PRESENCE_TTL_MS = 10000; // Desaparece a los 10 segundos
 
       const presence = {
         active: false,
-        // Coordenadas base si no hay giroscopio
         fallbackX: 0.5,
         fallbackY: 0.55,
-        // Coordenadas angulares ancladas en el espacio real
         anchorAlpha: 0,
         anchorBeta: 90,
         distance: 3.4,
         targetDistance: 3.4,
         alpha: 0,
+        lifeTimer: 0,
         fadingOut: false,
         overloadTimer: 0,
         lostBannerTimer: 0,
@@ -216,10 +214,8 @@
       window.addEventListener('resize', resize);
       resize();
 
-      // Diferencia angular más corta entre -180 y 180
       function angleDiff(target, current) {
-        let d = (target - current + 540) % 360 - 180;
-        return d;
+        return (target - current + 540) % 360 - 180;
       }
 
       function initAudio() {
@@ -230,7 +226,7 @@
           humOsc = audioCtx.createOscillator();
           humGain = audioCtx.createGain();
           humOsc.type = 'sine';
-          humOsc.frequency.value = 58; // zumbido electromagnético grave
+          humOsc.frequency.value = 58;
           humGain.gain.value = 0.0001;
           humOsc.connect(humGain);
           humGain.connect(audioCtx.destination);
@@ -342,7 +338,6 @@
               return;
             }
 
-            // Acción por defecto: lanzar presencia anclada
             let angleOffset = 0;
             let fx = 0.5;
             if (cmd.pos === 'left') { angleOffset = 22; fx = 0.28; }
@@ -500,6 +495,7 @@
 
       function spawnPresence(angleOffset, fallbackX, forcedType, label, startDist) {
         presence.active = true;
+        presence.lifeTimer = 0;
         presence.fadingOut = false;
         presence.overloadTimer = 0;
         presence.lostBannerTimer = 0;
@@ -535,7 +531,12 @@
         let isOverload = false;
 
         if (presence.active) {
-          // Acercamiento suave
+          presence.lifeTimer += dt;
+          if (presence.lifeTimer >= PRESENCE_TTL_MS && !presence.fadingOut && presence.overloadTimer <= 0) {
+            presence.fadingOut = true;
+            presence.lostBannerTimer = 1400;
+          }
+
           presence.distance += (presence.targetDistance - presence.distance) * 0.08;
           scaleFromDist = Math.max(0.45, Math.min(2.6, 2.3 / Math.max(0.35, presence.distance)));
 
@@ -554,11 +555,9 @@
             presence.alpha = Math.min(0.95, presence.alpha + dt / 600);
           }
 
-          // Calcular posición en pantalla según el giroscopio
           if (gyro.available) {
             const dYaw = angleDiff(presence.anchorAlpha, gyro.alpha);
             const dPitch = presence.anchorBeta - gyro.beta;
-            // FOV aproximado de cámara móvil: 58° horizontal, 74° vertical
             pCx = w * 0.5 - (dYaw / 58) * w;
             pCy = h * 0.5 + (dPitch / 74) * h;
             inView = Math.abs(dYaw) < 42 && Math.abs(dPitch) < 52;
@@ -571,7 +570,6 @@
           pCx += Math.sin(now * 0.0025) * 3;
           pCy += Math.cos(now * 0.003) * 2.5;
 
-          // Modulación de audio según cercanía y ángulo de visión
           if (audioCtx && humGain) {
             const prox = Math.max(0, Math.min(1, (4.0 - presence.distance) / 3.5));
             const viewFactor = inView ? 1.0 : 0.18;
@@ -784,7 +782,6 @@
           }
         }
 
-        // Corchetes de rastreo
         const boxX = cx - figW * 0.56;
         const boxY = cy - figH * 0.52;
         const boxW = figW * 1.12;
@@ -811,7 +808,6 @@
         ctx.lineTo(boxX + boxW, boxY + boxH - corner);
         ctx.stroke();
 
-        // Etiqueta roja + telemetría de distancia en tiempo real
         const distJitter = (Math.sin(now * 0.008) * 0.03);
         const distText = `DIST: ${Math.max(0.18, presence.distance + distJitter).toFixed(2)} m`;
         const label = presence.label || 'ERR_DEPTH_CONFLICT';
