@@ -47,7 +47,6 @@
       pointer-events: none;
     }
 
-    /* Pantalla de inicio (necesaria en iOS para activar cámara) */
     #startScreen {
       position: absolute;
       inset: 0;
@@ -88,7 +87,6 @@
       cursor: pointer;
     }
 
-    /* Bloque superior derecho: título LidarMortimer + botón Malla */
     #topRightHud {
       position: absolute;
       top: calc(14px + env(safe-area-inset-top));
@@ -142,6 +140,9 @@
 
   <script>
     (() => {
+      // Cambia este nombre por uno privado (debe ser idéntico en mando.html)
+      const CANAL_SECRETO = 'lidarmortimer-7492';
+
       const video = document.getElementById('camera');
       const canvas = document.getElementById('overlay');
       const ctx = canvas.getContext('2d');
@@ -179,7 +180,8 @@
         duration: 4800,
         cooldown: 0,
         type: 0,
-        flip: 1
+        flip: 1,
+        label: 'Presencias inexplicables'
       };
 
       function resize() {
@@ -191,6 +193,38 @@
 
       window.addEventListener('resize', resize);
       resize();
+
+      // Conexión en tiempo real con mando.html vía ntfy.sh
+      function connectRemote() {
+        const es = new EventSource(`https://ntfy.sh/${CANAL_SECRETO}/sse`);
+        es.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.event !== 'message' || !payload.message) return;
+
+            let cmd = {};
+            try {
+              cmd = JSON.parse(payload.message);
+            } catch {
+              // Si mandas texto plano desde cualquier app de ntfy, lo usa como etiqueta
+              cmd = { label: payload.message };
+            }
+
+            let nx = 0.5;
+            if (cmd.pos === 'left') nx = 0.28;
+            else if (cmd.pos === 'right') nx = 0.72;
+            else if (cmd.pos === 'random') nx = 0.28 + Math.random() * 0.44;
+
+            const ny = 0.54 + (Math.random() - 0.5) * 0.12;
+            const forcedType = typeof cmd.type === 'number' ? cmd.type : null;
+            const label = (cmd.label && cmd.label.trim()) ? cmd.label.trim() : 'Presencias inexplicables';
+
+            spawnPresence(nx, ny, forcedType, label);
+          } catch (err) {
+            console.error('Error procesando señal remota:', err);
+          }
+        };
+      }
 
       async function startCamera() {
         try {
@@ -206,6 +240,7 @@
           await video.play();
           startScreen.style.display = 'none';
           running = true;
+          connectRemote();
           requestAnimationFrame(loop);
         } catch (err) {
           alert('No se pudo acceder a la cámara. Asegúrate de abrir la web en HTTPS (Netlify) y dar permisos.');
@@ -224,16 +259,17 @@
         smoothedMotion = 0;
       });
 
-      function spawnPresence(nx, ny) {
+      function spawnPresence(nx, ny, forcedType = null, label = 'Presencias inexplicables') {
         presence.active = true;
         presence.x = nx;
         presence.y = ny;
-        presence.scale = 0.82 + Math.random() * 0.38;
+        presence.scale = 0.85 + Math.random() * 0.32;
         presence.alpha = 0;
         presence.timer = 0;
-        presence.duration = 4200 + Math.random() * 2000;
-        presence.type = Math.floor(Math.random() * SILHOUETTE_COUNT);
+        presence.duration = 4500 + Math.random() * 1800;
+        presence.type = forcedType !== null ? forcedType : Math.floor(Math.random() * SILHOUETTE_COUNT);
         presence.flip = Math.random() < 0.5 ? 1 : -1;
+        presence.label = label;
       }
 
       let lastTime = performance.now();
@@ -323,7 +359,6 @@
 
           drawMesh(points, cols, rows);
 
-          // Bloquear si está completamente oscuro o si apenas cambia nada en la imagen
           const isCompletelyDark = avgLuma < 0.06;
           const isAlmostStatic = smoothedMotion < 0.012;
 
@@ -386,7 +421,6 @@
         ctx.beginPath();
 
         if (type === 0) {
-          // 0: Figura encapuchada / espectro alto
           ctx.moveTo(0, -h * 0.48);
           ctx.quadraticCurveTo(w * 0.26, -h * 0.46, w * 0.24, -h * 0.24);
           ctx.quadraticCurveTo(w * 0.40, -h * 0.16, w * 0.42, h * 0.06);
@@ -398,7 +432,6 @@
           ctx.quadraticCurveTo(-w * 0.26, -h * 0.46, 0, -h * 0.48);
           ctx.closePath();
         } else if (type === 1) {
-          // 1: Silueta con brazos extendidos
           const headR = w * 0.16;
           ctx.arc(0, -h * 0.34, headR, 0, Math.PI * 2);
           ctx.moveTo(-w * 0.14, -h * 0.18);
@@ -417,7 +450,6 @@
           ctx.lineTo(-w * 0.52, -h * 0.04);
           ctx.closePath();
         } else if (type === 2) {
-          // 2: Figura acechando con cabeza ladeada
           const headR = w * 0.18;
           ctx.arc(w * 0.12, -h * 0.28, headR, 0, Math.PI * 2);
           ctx.moveTo(-w * 0.36, -h * 0.08);
@@ -427,7 +459,6 @@
           ctx.lineTo(-w * 0.42, h * 0.40);
           ctx.closePath();
         } else if (type === 3) {
-          // 3: Silueta infantil / pequeña de pie
           const headR = w * 0.18;
           ctx.arc(0, -h * 0.20, headR, 0, Math.PI * 2);
           ctx.moveTo(-w * 0.24, -h * 0.02);
@@ -444,7 +475,6 @@
           ctx.lineTo(-w * 0.30, h * 0.26);
           ctx.closePath();
         } else {
-          // 4: Busto flotante asimétrico
           const headR = w * 0.19;
           ctx.arc(-w * 0.04, -h * 0.34, headR, 0, Math.PI * 2);
           ctx.moveTo(-w * 0.38, -h * 0.04);
@@ -481,7 +511,6 @@
         ctx.save();
         ctx.globalAlpha = presence.alpha;
 
-        // 1. Silueta aleatoria con malla interior
         ctx.save();
         ctx.translate(cx, cy);
         ctx.scale(presence.flip, 1);
@@ -511,7 +540,6 @@
         }
         ctx.restore();
 
-        // 2. Corchetes rojos/naranjas de rastreo
         const boxX = cx - figW * 0.54;
         const boxY = cy - figH * 0.52;
         const boxW = figW * 1.08;
@@ -538,8 +566,7 @@
         ctx.lineTo(boxX + boxW, boxY + boxH - corner);
         ctx.stroke();
 
-        // 3. Etiqueta roja "Presencias inexplicables"
-        const label = 'Presencias inexplicables';
+        const label = presence.label || 'Presencias inexplicables';
         ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         const textW = ctx.measureText(label).width;
         const padX = 12;
