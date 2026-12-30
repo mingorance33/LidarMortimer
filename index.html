@@ -156,6 +156,12 @@
       const procCanvas = document.createElement('canvas');
       const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
 
+      // Canvas auxiliar para muestrear puntos LiDAR dentro de la silueta
+      const sampleCanvas = document.createElement('canvas');
+      sampleCanvas.width = 120;
+      sampleCanvas.height = 174;
+      const sampleCtx = sampleCanvas.getContext('2d');
+
       const GRID_PRESETS = [
         { label: 'BAJA', cols: 16, rows: 12 },
         { label: 'MEDIA', cols: 22, rows: 16 },
@@ -179,7 +185,8 @@
         duration: 4800,
         type: 0,
         flip: 1,
-        label: 'Presencias inexplicables'
+        label: 'Presencias inexplicables',
+        cloud: [] // Nube de puntos LiDAR generada para esta silueta
       };
 
       function resize() {
@@ -254,6 +261,114 @@
         smoothedEdges = [];
       });
 
+      // Traza la silueta en un contexto dado (coordenadas centradas en 0,0)
+      function traceRandomSilhouette(c, type, w, h) {
+        c.beginPath();
+
+        if (type === 0) {
+          c.moveTo(0, -h * 0.48);
+          c.quadraticCurveTo(w * 0.26, -h * 0.46, w * 0.24, -h * 0.24);
+          c.quadraticCurveTo(w * 0.40, -h * 0.16, w * 0.42, h * 0.06);
+          c.lineTo(w * 0.46, h * 0.42);
+          c.quadraticCurveTo(w * 0.20, h * 0.36, 0, h * 0.44);
+          c.quadraticCurveTo(-w * 0.20, h * 0.36, -w * 0.46, h * 0.42);
+          c.lineTo(-w * 0.42, h * 0.06);
+          c.quadraticCurveTo(-w * 0.40, -h * 0.16, -w * 0.24, -h * 0.24);
+          c.quadraticCurveTo(-w * 0.26, -h * 0.46, 0, -h * 0.48);
+          c.closePath();
+        } else if (type === 1) {
+          const headR = w * 0.16;
+          c.arc(0, -h * 0.34, headR, 0, Math.PI * 2);
+          c.moveTo(-w * 0.14, -h * 0.18);
+          c.lineTo(w * 0.14, -h * 0.18);
+          c.lineTo(w * 0.52, -h * 0.04);
+          c.lineTo(w * 0.48, h * 0.06);
+          c.lineTo(w * 0.22, -h * 0.02);
+          c.lineTo(w * 0.26, h * 0.42);
+          c.lineTo(w * 0.06, h * 0.42);
+          c.lineTo(w * 0.04, h * 0.14);
+          c.lineTo(-w * 0.04, h * 0.14);
+          c.lineTo(-w * 0.06, h * 0.42);
+          c.lineTo(-w * 0.26, h * 0.42);
+          c.lineTo(-w * 0.22, -h * 0.02);
+          c.lineTo(-w * 0.48, h * 0.06);
+          c.lineTo(-w * 0.52, -h * 0.04);
+          c.closePath();
+        } else if (type === 2) {
+          const headR = w * 0.18;
+          c.arc(w * 0.12, -h * 0.28, headR, 0, Math.PI * 2);
+          c.moveTo(-w * 0.36, -h * 0.08);
+          c.quadraticCurveTo(-w * 0.26, -h * 0.22, w * 0.04, -h * 0.16);
+          c.quadraticCurveTo(w * 0.36, -h * 0.12, w * 0.38, h * 0.08);
+          c.lineTo(w * 0.34, h * 0.40);
+          c.lineTo(-w * 0.42, h * 0.40);
+          c.closePath();
+        } else if (type === 3) {
+          const headR = w * 0.18;
+          c.arc(0, -h * 0.20, headR, 0, Math.PI * 2);
+          c.moveTo(-w * 0.24, -h * 0.02);
+          c.quadraticCurveTo(0, -h * 0.06, w * 0.24, -h * 0.02);
+          c.lineTo(w * 0.30, h * 0.26);
+          c.lineTo(w * 0.16, h * 0.26);
+          c.lineTo(w * 0.14, h * 0.44);
+          c.lineTo(w * 0.03, h * 0.44);
+          c.lineTo(w * 0.02, h * 0.26);
+          c.lineTo(-w * 0.02, h * 0.26);
+          c.lineTo(-w * 0.03, h * 0.44);
+          c.lineTo(-w * 0.14, h * 0.44);
+          c.lineTo(-w * 0.16, h * 0.26);
+          c.lineTo(-w * 0.30, h * 0.26);
+          c.closePath();
+        } else {
+          const headR = w * 0.19;
+          c.arc(-w * 0.04, -h * 0.34, headR, 0, Math.PI * 2);
+          c.moveTo(-w * 0.38, -h * 0.04);
+          c.quadraticCurveTo(-w * 0.34, -h * 0.20, -headR * 0.7, -h * 0.20);
+          c.lineTo(headR * 0.8, -h * 0.18);
+          c.quadraticCurveTo(w * 0.38, -h * 0.16, w * 0.40, h * 0.06);
+          c.quadraticCurveTo(w * 0.26, h * 0.34, 0, h * 0.26);
+          c.quadraticCurveTo(-w * 0.28, h * 0.38, -w * 0.42, h * 0.16);
+          c.closePath();
+        }
+      }
+
+      // Genera una malla/nube de puntos LiDAR dentro de la silueta elegida
+      function buildLidarCloud(type) {
+        const w = 100;
+        const h = 145;
+        sampleCtx.save();
+        sampleCtx.setTransform(1, 0, 0, 1, 60, 87);
+        traceRandomSilhouette(sampleCtx, type, w, h);
+
+        const cols = 15;
+        const rows = 21;
+        const grid = [];
+
+        for (let r = 0; r < rows; r++) {
+          const rowArr = [];
+          for (let c = 0; c < cols; c++) {
+            const nx = (c / (cols - 1) - 0.5) * 1.1; // -0.55 .. 0.55
+            const ny = (r / (rows - 1) - 0.5) * 1.05;
+            const px = 60 + nx * w;
+            const py = 87 + ny * h;
+
+            if (sampleCtx.isPointInPath(px, py)) {
+              rowArr.push({
+                nx: nx + (Math.random() - 0.5) * 0.025,
+                ny: ny + (Math.random() - 0.5) * 0.025,
+                phase: Math.random() * Math.PI * 2,
+                bright: 0.65 + Math.random() * 0.35
+              });
+            } else {
+              rowArr.push(null);
+            }
+          }
+          grid.push(rowArr);
+        }
+        sampleCtx.restore();
+        return grid;
+      }
+
       function spawnPresence(nx, ny, forcedType = null, label = 'Presencias inexplicables') {
         presence.active = true;
         presence.x = nx;
@@ -261,10 +376,11 @@
         presence.scale = 0.85 + Math.random() * 0.32;
         presence.alpha = 0;
         presence.timer = 0;
-        presence.duration = 4500 + Math.random() * 1800;
+        presence.duration = 4800 + Math.random() * 1800;
         presence.type = forcedType !== null ? forcedType : Math.floor(Math.random() * SILHOUETTE_COUNT);
         presence.flip = Math.random() < 0.5 ? 1 : -1;
         presence.label = label;
+        presence.cloud = buildLidarCloud(presence.type);
       }
 
       let lastTime = performance.now();
@@ -277,6 +393,27 @@
         const w = window.innerWidth;
         const h = window.innerHeight;
         ctx.clearRect(0, 0, w, h);
+
+        // Actualizar ciclo de vida de la presencia antes de deformar la malla
+        let pCx = 0, pCy = 0, pRadius = 0;
+        if (presence.active) {
+          presence.timer += dt;
+          const fadeIn = 700;
+          const fadeOut = 900;
+          if (presence.timer < fadeIn) {
+            presence.alpha = presence.timer / fadeIn;
+          } else if (presence.timer < presence.duration - fadeOut) {
+            presence.alpha = 0.88 + Math.sin(now * 0.012) * 0.12;
+          } else if (presence.timer < presence.duration) {
+            presence.alpha = Math.max(0, (presence.duration - presence.timer) / fadeOut);
+          } else {
+            presence.active = false;
+            presence.alpha = 0;
+          }
+          pCx = presence.x * w + Math.sin(now * 0.0025) * 4;
+          pCy = presence.y * h + Math.cos(now * 0.003) * 3;
+          pRadius = Math.min(w, h) * 0.28 * presence.scale;
+        }
 
         if (video.readyState >= 2) {
           const { cols, rows } = GRID_PRESETS[densityIdx];
@@ -321,17 +458,31 @@
 
               const depthOffset = (smoothedHeights[idx] - 0.5) * 34;
               const wave = Math.sin(now * 0.0018 + c * 0.45 + r * 0.35) * 2.2;
-              const px = c * cellW + gx * 26 + wave;
-              const py = r * cellH - depthOffset + gy * 26;
+              let px = c * cellW + gx * 26 + wave;
+              let py = r * cellH - depthOffset + gy * 26;
 
-              points[idx] = { x: px, y: py, e: smoothedEdges[idx], l: smoothedHeights[idx] };
+              // Deformar los puntos de la malla del entorno alrededor de la presencia
+              let boost = 0;
+              if (presence.active && presence.alpha > 0.01) {
+                const dx = px - pCx;
+                const dy = py - pCy;
+                const dist = Math.hypot(dx, dy);
+                if (dist < pRadius && dist > 1) {
+                  const force = (1 - dist / pRadius) * presence.alpha;
+                  px += (dx / dist) * force * 16;
+                  py += (dy / dist) * force * 16 - force * 12;
+                  boost = force;
+                }
+              }
+
+              points[idx] = { x: px, y: py, e: Math.min(1, smoothedEdges[idx] + boost * 0.6) };
             }
           }
 
           drawMesh(points, cols, rows);
 
-          if (presence.active) {
-            updateAndDrawPresence(dt, now, w, h);
+          if (presence.active && presence.alpha > 0.01) {
+            drawLidarPresence(now, w, h, pCx, pCy);
           }
         }
 
@@ -377,132 +528,75 @@
         ctx.restore();
       }
 
-      function traceRandomSilhouette(type, w, h) {
-        ctx.beginPath();
-
-        if (type === 0) {
-          ctx.moveTo(0, -h * 0.48);
-          ctx.quadraticCurveTo(w * 0.26, -h * 0.46, w * 0.24, -h * 0.24);
-          ctx.quadraticCurveTo(w * 0.40, -h * 0.16, w * 0.42, h * 0.06);
-          ctx.lineTo(w * 0.46, h * 0.42);
-          ctx.quadraticCurveTo(w * 0.20, h * 0.36, 0, h * 0.44);
-          ctx.quadraticCurveTo(-w * 0.20, h * 0.36, -w * 0.46, h * 0.42);
-          ctx.lineTo(-w * 0.42, h * 0.06);
-          ctx.quadraticCurveTo(-w * 0.40, -h * 0.16, -w * 0.24, -h * 0.24);
-          ctx.quadraticCurveTo(-w * 0.26, -h * 0.46, 0, -h * 0.48);
-          ctx.closePath();
-        } else if (type === 1) {
-          const headR = w * 0.16;
-          ctx.arc(0, -h * 0.34, headR, 0, Math.PI * 2);
-          ctx.moveTo(-w * 0.14, -h * 0.18);
-          ctx.lineTo(w * 0.14, -h * 0.18);
-          ctx.lineTo(w * 0.52, -h * 0.04);
-          ctx.lineTo(w * 0.48, h * 0.06);
-          ctx.lineTo(w * 0.22, -h * 0.02);
-          ctx.lineTo(w * 0.26, h * 0.42);
-          ctx.lineTo(w * 0.06, h * 0.42);
-          ctx.lineTo(w * 0.04, h * 0.14);
-          ctx.lineTo(-w * 0.04, h * 0.14);
-          ctx.lineTo(-w * 0.06, h * 0.42);
-          ctx.lineTo(-w * 0.26, h * 0.42);
-          ctx.lineTo(-w * 0.22, -h * 0.02);
-          ctx.lineTo(-w * 0.48, h * 0.06);
-          ctx.lineTo(-w * 0.52, -h * 0.04);
-          ctx.closePath();
-        } else if (type === 2) {
-          const headR = w * 0.18;
-          ctx.arc(w * 0.12, -h * 0.28, headR, 0, Math.PI * 2);
-          ctx.moveTo(-w * 0.36, -h * 0.08);
-          ctx.quadraticCurveTo(-w * 0.26, -h * 0.22, w * 0.04, -h * 0.16);
-          ctx.quadraticCurveTo(w * 0.36, -h * 0.12, w * 0.38, h * 0.08);
-          ctx.lineTo(w * 0.34, h * 0.40);
-          ctx.lineTo(-w * 0.42, h * 0.40);
-          ctx.closePath();
-        } else if (type === 3) {
-          const headR = w * 0.18;
-          ctx.arc(0, -h * 0.20, headR, 0, Math.PI * 2);
-          ctx.moveTo(-w * 0.24, -h * 0.02);
-          ctx.quadraticCurveTo(0, -h * 0.06, w * 0.24, -h * 0.02);
-          ctx.lineTo(w * 0.30, h * 0.26);
-          ctx.lineTo(w * 0.16, h * 0.26);
-          ctx.lineTo(w * 0.14, h * 0.44);
-          ctx.lineTo(w * 0.03, h * 0.44);
-          ctx.lineTo(w * 0.02, h * 0.26);
-          ctx.lineTo(-w * 0.02, h * 0.26);
-          ctx.lineTo(-w * 0.03, h * 0.44);
-          ctx.lineTo(-w * 0.14, h * 0.44);
-          ctx.lineTo(-w * 0.16, h * 0.26);
-          ctx.lineTo(-w * 0.30, h * 0.26);
-          ctx.closePath();
-        } else {
-          const headR = w * 0.19;
-          ctx.arc(-w * 0.04, -h * 0.34, headR, 0, Math.PI * 2);
-          ctx.moveTo(-w * 0.38, -h * 0.04);
-          ctx.quadraticCurveTo(-w * 0.34, -h * 0.20, -headR * 0.7, -h * 0.20);
-          ctx.lineTo(headR * 0.8, -h * 0.18);
-          ctx.quadraticCurveTo(w * 0.38, -h * 0.16, w * 0.40, h * 0.06);
-          ctx.quadraticCurveTo(w * 0.26, h * 0.34, 0, h * 0.26);
-          ctx.quadraticCurveTo(-w * 0.28, h * 0.38, -w * 0.42, h * 0.16);
-          ctx.closePath();
-        }
-      }
-
-      function updateAndDrawPresence(dt, now, w, h) {
-        presence.timer += dt;
-        const fadeIn = 700;
-        const fadeOut = 900;
-
-        if (presence.timer < fadeIn) {
-          presence.alpha = presence.timer / fadeIn;
-        } else if (presence.timer < presence.duration - fadeOut) {
-          presence.alpha = 0.88 + Math.sin(now * 0.012) * 0.12;
-        } else if (presence.timer < presence.duration) {
-          presence.alpha = Math.max(0, (presence.duration - presence.timer) / fadeOut);
-        } else {
-          presence.active = false;
-          return;
-        }
-
-        const cx = presence.x * w + Math.sin(now * 0.0025) * 4;
-        const cy = presence.y * h + Math.cos(now * 0.003) * 3;
-        const figW = Math.min(w, h) * 0.25 * presence.scale;
+      function drawLidarPresence(now, w, h, cx, cy) {
+        const figW = Math.min(w, h) * 0.26 * presence.scale;
         const figH = figW * 1.45;
+        const grid = presence.cloud;
+        const rows = grid.length;
+        const cols = rows ? grid[0].length : 0;
 
         ctx.save();
         ctx.globalAlpha = presence.alpha;
 
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(presence.flip, 1);
-
-        traceRandomSilhouette(presence.type, figW, figH);
-        ctx.fillStyle = 'rgba(10, 35, 38, 0.38)';
-        ctx.fill();
-
-        ctx.clip();
-        const step = Math.max(8, figW / 7);
-        ctx.strokeStyle = 'rgba(92, 245, 208, 0.82)';
-        ctx.lineWidth = 1.25;
-        ctx.shadowColor = 'rgba(72, 240, 200, 0.7)';
-        ctx.shadowBlur = 6;
-
-        for (let x = -figW * 0.6; x <= figW * 0.6; x += step) {
-          ctx.beginPath();
-          ctx.moveTo(x, -figH * 0.55);
-          ctx.lineTo(x + Math.sin(now * 0.005 + x) * 2, figH * 0.5);
-          ctx.stroke();
+        // Calcular posiciones reales en pantalla de cada punto LiDAR con vibración de sensor
+        const screenGrid = [];
+        for (let r = 0; r < rows; r++) {
+          const rowArr = [];
+          for (let c = 0; c < cols; c++) {
+            const pt = grid[r][c];
+            if (!pt) {
+              rowArr.push(null);
+              continue;
+            }
+            const jitterX = Math.sin(now * 0.009 + pt.phase) * 1.8;
+            const jitterY = Math.cos(now * 0.008 + pt.phase) * 1.8;
+            const sx = cx + pt.nx * figW * presence.flip + jitterX;
+            const sy = cy + pt.ny * figH + jitterY;
+            rowArr.push({ x: sx, y: sy, bright: pt.bright, phase: pt.phase });
+          }
+          screenGrid.push(rowArr);
         }
-        for (let y = -figH * 0.55; y <= figH * 0.5; y += step) {
-          ctx.beginPath();
-          ctx.moveTo(-figW * 0.6, y);
-          ctx.lineTo(figW * 0.6, y + Math.cos(now * 0.005 + y) * 2);
-          ctx.stroke();
-        }
-        ctx.restore();
 
-        const boxX = cx - figW * 0.54;
+        // 1. Conexiones de malla LiDAR entre puntos vecinos de la silueta
+        ctx.strokeStyle = 'rgba(84, 245, 212, 0.52)';
+        ctx.lineWidth = 0.95;
+        ctx.beginPath();
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const p = screenGrid[r][c];
+            if (!p) continue;
+            if (c + 1 < cols && screenGrid[r][c + 1]) {
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(screenGrid[r][c + 1].x, screenGrid[r][c + 1].y);
+            }
+            if (r + 1 < rows && screenGrid[r + 1][c]) {
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(screenGrid[r + 1][c].x, screenGrid[r + 1][c].y);
+            }
+          }
+        }
+        ctx.stroke();
+
+        // 2. Nube de puntos LiDAR brillantes (con barrido vertical de escáner)
+        const scanWave = ((now * 0.0012) % 1) * rows;
+        for (let r = 0; r < rows; r++) {
+          const scanBoost = Math.max(0, 1 - Math.abs(r - scanWave) * 0.35);
+          for (let c = 0; c < cols; c++) {
+            const p = screenGrid[r][c];
+            if (!p) continue;
+            const size = 1.6 + scanBoost * 1.4;
+            const alpha = Math.min(1, p.bright * 0.85 + scanBoost * 0.3);
+            ctx.fillStyle = scanBoost > 0.4
+              ? `rgba(210, 255, 245, ${alpha.toFixed(2)})`
+              : `rgba(92, 248, 214, ${alpha.toFixed(2)})`;
+            ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
+          }
+        }
+
+        // 3. Corchetes rojos/naranjas de rastreo
+        const boxX = cx - figW * 0.56;
         const boxY = cy - figH * 0.52;
-        const boxW = figW * 1.08;
+        const boxW = figW * 1.12;
         const boxH = figH * 0.98;
         const corner = 16;
 
@@ -526,6 +620,7 @@
         ctx.lineTo(boxX + boxW, boxY + boxH - corner);
         ctx.stroke();
 
+        // 4. Etiqueta roja
         const label = presence.label || 'Presencias inexplicables';
         ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         const textW = ctx.measureText(label).width;
